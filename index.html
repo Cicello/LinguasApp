@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur d'Articles d'Actualité IA</title>
+    <!-- Chargement de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Configuration de la police Inter et ajustements de base */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+        }
+        /* Style personnalisé pour les cartes */
+        .card {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+        }
+        .loading-animation {
+            border-top-color: #3b82f6;
+            -webkit-animation: spinner 1s linear infinite;
+            animation: spinner 1s linear infinite;
+        }
+        @-webkit-keyframes spinner {
+            to {transform: rotate(360deg);}
+        }
+        @keyframes spinner {
+            to {transform: rotate(360deg);}
+        }
+        /* Empêche le débordement horizontal */
+        .article-output {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        /* Dégradé pour le bouton principal */
+        .gradient-button {
+            background-image: linear-gradient(to right, #3b82f6 0%, #1d4ed8 100%);
+        }
+        .gradient-button:hover {
+            background-image: linear-gradient(to right, #1d4ed8 0%, #3b82f6 100%);
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-blue': '#3b82f6',
+                        'secondary-gray': '#e5e7eb',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex flex-col items-center">
+
+    <div class="w-full max-w-4xl space-y-8">
+        
+        <!-- Header du titre principal -->
+        <header class="text-center">
+            <h1 class="text-4xl font-extrabold text-gray-800 mb-2">
+                ✍️ Journaliste IA Hebdomadaire
+            </h1>
+            <p class="text-lg text-gray-500">
+                Généré via un **Proxy Sécurisé** : <code class="font-mono text-sm bg-gray-200 rounded px-2 py-1 select-all">https://cmyhezsqwmvxkizzazio.supabase.co/functions/v1/gemini-proxy</code>
+            </p>
+        </header>
+
+        <!-- Section de Contrôle des Paramètres -->
+        <div id="controls" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-6 bg-white rounded-xl card border border-gray-100 transition duration-500 ease-in-out">
+
+            <!-- Choix 1: Langue Cible -->
+            <div>
+                <label for="language" class="block text-sm font-medium text-gray-700 mb-2">1. Langue Cible</label>
+                <select id="language" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150">
+                    <option value="français" data-country="France">Français (France)</option>
+                    <option value="anglais" data-country="USA/UK">Anglais (USA/UK)</option>
+                    <option value="italien" data-country="Italie">Italien (Italie)</option>
+                    <option value="espagnol" data-country="Espagne">Espagnol (Espagne)</option>
+                </select>
+            </div>
+
+            <!-- Choix 2: Longueur de l'Article (lignes) -->
+            <div>
+                <label for="length" class="block text-sm font-medium text-gray-700 mb-2">2. Longueur</label>
+                <select id="length" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150">
+                    <option value="10">10 lignes (Court)</option>
+                    <option value="15" selected>15 lignes (Moyen)</option>
+                    <option value="20">20 lignes (Standard)</option>
+                    <option value="25">25 lignes (Long)</option>
+                    <option value="30">30 lignes (Très Long)</option>
+                </select>
+            </div>
+
+            <!-- Choix 3: Niveau Linguistique (CECRL) -->
+            <div>
+                <label for="level" class="block text-sm font-medium text-gray-700 mb-2">3. Niveau Linguistique</label>
+                <select id="level" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150">
+                    <option value="Débutant (A1-A2)">Débutant (A1-A2)</option>
+                    <option value="Intermédiaire (B1-B2)" selected>Intermédiaire (B1-B2)</option>
+                    <option value="Confirmé (C1-C2)">Confirmé (C1-C2)</option>
+                </select>
+            </div>
+
+            <!-- Choix 4: Thème de l'Actualité (MISE À JOUR) -->
+            <div>
+                <label for="theme" class="block text-sm font-medium text-gray-700 mb-2">4. Thème</label>
+                <select id="theme" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150">
+                    <option value="International">International</option>
+                    <option value="Politique">Politique</option>
+                    <option value="Société" selected>Société</option>
+                    <option value="Culture">Culture</option>
+                </select>
+            </div>
+
+        </div>
+
+        <!-- Bouton de Génération -->
+        <div class="text-center">
+            <button id="generate-btn" onclick="generateArticle()" class="gradient-button text-white font-bold py-3 px-8 rounded-full shadow-xl hover:shadow-2xl transition duration-300 ease-in-out transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed">
+                Générer l'Article
+            </button>
+        </div>
+
+        <!-- Section de l'Article Généré -->
+        <div id="output-section" class="mt-8">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">Article Généré</h2>
+            <div id="article-card" class="bg-white p-6 md:p-8 rounded-xl card border border-gray-100 min-h-[200px] flex flex-col justify-center items-center">
+                
+                <!-- Indicateur de Chargement -->
+                <div id="loading-indicator" class="hidden flex flex-col items-center">
+                    <div class="loading-animation border-4 border-gray-200 border-t-4 rounded-full w-12 h-12 mb-4"></div>
+                    <p class="text-gray-600 font-medium">Rédaction en cours... (Recherche d'actualités)</p>
+                </div>
+
+                <!-- Contenu de l'Article -->
+                <div id="article-content" class="w-full">
+                    <p class="text-gray-500 italic text-center" id="placeholder-text">
+                        Sélectionnez vos paramètres ci-dessus et cliquez sur "Générer l'Article" pour obtenir un contenu basé sur l'actualité de la semaine.
+                    </p>
+                </div>
+
+                <!-- Sources -->
+                <div id="sources-container" class="w-full mt-6 pt-4 border-t border-secondary-gray hidden">
+                    <p class="text-sm font-semibold text-gray-700 mb-2">Sources d'Actualité (Google Search):</p>
+                    <ul id="sources-list" class="list-disc list-inside text-sm text-gray-600 space-y-1"></ul>
+                </div>
+
+                <!-- Nouvelle Section: Actions IA et Modification -->
+                <div id="action-prompt" class="w-full mt-8 pt-6 border-t border-secondary-gray hidden">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        
+                        <!-- Col 1: Résumé (Gemini API) -->
+                        <div class="p-4 bg-gray-50 rounded-lg flex flex-col items-center">
+                            <button id="summarize-btn" onclick="summarizeArticle()" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-full transition duration-300 transform hover:scale-[1.02]">
+                                ✨ Résumer (2-3 phrases)
+                            </button>
+                            <p class="text-xs text-gray-500 mt-2 text-center">Condense l'article en un aperçu rapide.</p>
+                        </div>
+                        
+                        <!-- Col 2: Adapter le Ton (Gemini API) -->
+                        <div class="p-4 bg-gray-50 rounded-lg flex flex-col items-center">
+                            <label for="tone" class="block text-sm font-medium text-gray-700 mb-2">Changer le Ton :</label>
+                            <select id="tone" class="w-full p-2 border border-gray-300 rounded-lg mb-3">
+                                <option value="humoristique">Humoristique</option>
+                                <option value="formel">Formel & Académique</option>
+                                <option value="sensationnel">Sensationnel (Clic-appât)</option>
+                                <option value="poétique">Poétique</option>
+                            </select>
+                            <button id="adapt-tone-btn" onclick="adaptTone()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-full transition duration-300 transform hover:scale-[1.02]">
+                                ✨ Adapter le Ton
+                            </button>
+                        </div>
+
+                        <!-- Col 3: Modifier les paramètres -->
+                        <div class="p-4 bg-blue-50 rounded-lg flex flex-col items-center justify-center">
+                            <p class="text-gray-700 mb-3 text-sm font-medium">Réviser les choix initiaux :</p>
+                            <button id="modify-btn" onclick="scrollToControls()" class="bg-blue-200 text-primary-blue hover:bg-blue-300 font-bold py-2 px-6 rounded-full transition duration-300 transform hover:scale-105">
+                                Modifier les Paramètres
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    <script type="module">
+        // L'URL de votre fonction Supabase Edge qui gère l'appel API sécurisé.
+        // CETTE URL REMPLACE LA CLÉ API DIRECTE DE GOOGLE.
+        const API_ENDPOINT = 'https://cmyhezsqwmvxkizzazio.supabase.co/functions/v1/gemini-proxy';
+
+        // DOM elements
+        const languageSelect = document.getElementById('language');
+        const lengthSelect = document.getElementById('length');
+        const levelSelect = document.getElementById('level');
+        const themeSelect = document.getElementById('theme');
+        const toneSelect = document.getElementById('tone');
+        const generateBtn = document.getElementById('generate-btn');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const articleContentDiv = document.getElementById('article-content');
+        const placeholderText = document.getElementById('placeholder-text');
+        const sourcesContainer = document.getElementById('sources-container');
+        const sourcesList = document.getElementById('sources-list');
+        const actionPromptContainer = document.getElementById('action-prompt');
+        
+        let currentArticleText = ""; // Variable globale pour stocker l'article complet généré
+
+        /**
+         * Converts the language selection to the corresponding country/region for news context.
+         * @param {string} lang La langue choisie (e.g., 'français').
+         * @returns {string} Le pays ou la région cible.
+         */
+        function getCountryForLanguage(lang) {
+            const selectedOption = languageSelect.options[languageSelect.selectedIndex];
+            return selectedOption.getAttribute('data-country');
+        }
+
+        /**
+         * Tente une requête fetch avec un mécanisme d'exponentielle backoff.
+         * NOTE: L'URL utilisée est maintenant le PROXY SUPABASE.
+         * @param {string} url L'URL du proxy de l'API.
+         * @param {object} options Les options de la requête (method, headers, body).
+         * @param {number} retries Le nombre d'essais restants.
+         * @param {number} delay Le délai initial en millisecondes.
+         * @returns {Promise<Response>} La réponse de l'API.
+         */
+        async function fetchWithBackoff(url, options, retries = 5, delay = 1000) {
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok && response.status === 429 && retries > 0) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return fetchWithBackoff(url, options, retries - 1, delay * 2);
+                }
+                if (!response.ok) {
+                    let errorMessage;
+                    // Tenter de lire le corps de la réponse comme JSON d'abord
+                    try {
+                        const errorBody = await response.json();
+                        // Tente de lire le corps d'erreur JSON standard de Google/Proxy
+                        errorMessage = errorBody.error ? errorBody.error.message : JSON.stringify(errorBody);
+                    } catch (e) {
+                        // Si l'analyse JSON échoue, lire comme texte brut pour capturer le message 'undefined' brut
+                        const rawText = await response.text();
+                        errorMessage = rawText || response.statusText;
+                    }
+
+                    // On utilise le message d'erreur le plus précis possible
+                    throw new Error(`Erreur API Proxy: ${response.status} - ${errorMessage}`);
+                }
+                return response;
+            } catch (error) {
+                if (retries > 0) {
+                    // console.warn(`Retry attempt ${5 - retries + 1} failed. Retrying in ${delay}ms.`, error.message);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return fetchWithBackoff(url, options, retries - 1, delay * 2);
+                }
+                throw error;
+            }
+        }
+        
+        /**
+         * Function to scroll back to the control panel and highlight it.
+         */
+        window.scrollToControls = function() {
+            // Scroll smoothly to the control panel
+            document.getElementById('controls').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            
+            // Add a temporary visual highlight to draw attention to the controls
+            document.getElementById('controls').classList.add('ring-4', 'ring-primary-blue', 'ring-opacity-50');
+            setTimeout(() => {
+                document.getElementById('controls').classList.remove('ring-4', 'ring-primary-blue', 'ring-opacity-50');
+            }, 1000);
+        }
+
+        /**
+         * Met à jour l'affichage principal de l'article ou du contenu secondaire.
+         * @param {string} rawText Le nouveau contenu à afficher (Titre et Corps).
+         */
+        function updateArticleDisplay(rawText) {
+            const [title, ...bodyLines] = rawText.split('\n').filter(line => line.trim() !== '');
+            const bodyText = bodyLines.join('\n'); 
+
+            articleContentDiv.innerHTML = `
+                <h3 class="text-4xl font-extrabold text-gray-900 mb-4 article-output text-center">${title || 'Article sans titre'}</h3>
+                <div class="w-24 h-1 bg-primary-blue rounded-full mx-auto mb-6"></div> <!-- Séparateur visuel -->
+                <div class="text-lg text-gray-700 leading-relaxed article-output text-justify">${bodyText.replace(/\n/g, '<br><br>')}</div>
+            `;
+            // Cacher les sources car elles ne sont pas mises à jour par les actions IA
+            sourcesContainer.classList.add('hidden');
+        }
+
+        /**
+         * Gère l'état de chargement et le texte d'un bouton d'action.
+         * @param {HTMLElement} button Le bouton à modifier.
+         * @param {boolean} isLoading True pour charger, False pour arrêter.
+         * @param {string} originalText Le texte original du bouton.
+         */
+        function setLoadingStateForAction(button, isLoading, originalText) {
+            button.disabled = isLoading;
+            if (isLoading) {
+                button.innerHTML = 'Chargement...';
+                button.classList.add('opacity-70');
+            } else {
+                button.innerHTML = originalText;
+                button.classList.remove('opacity-70');
+            }
+        }
+
+        /**
+         * Génère un résumé de l'article actuel. (Action IA : Résumé)
+         */
+        window.summarizeArticle = async function() {
+            if (!currentArticleText) return;
+
+            const summarizeBtn = document.getElementById('summarize-btn');
+            setLoadingStateForAction(summarizeBtn, true, '✨ Résumer (2-3 phrases)');
+
+            // Instruction pour l'action secondaire (sans Google Search)
+            const promptText = `Act as a professional editor. Summarize the following news article into a concise summary of exactly 2 or 3 sentences. Do not provide a title. Just output the summary. The article is: \n\n${currentArticleText}`;
+            
+            try {
+                // NOUVEAU PAYLOAD POUR L'ACTION SECONDAIRE : Envoi du texte simple dans la clé 'prompt'
+                const payload = {
+                    prompt: promptText,
+                };
+
+                const options = {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                };
+
+                // Utilisation du PROXY SUPABASE
+                const response = await fetchWithBackoff(API_ENDPOINT, options);
+                const result = await response.json();
+                
+                // Le proxy renforcé renvoie la structure complète de Gemini, même pour le format simple
+                const summaryText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (summaryText) {
+                    articleContentDiv.innerHTML = `
+                        <h3 class="text-2xl font-bold text-primary-blue mb-4 text-center">✨ Résumé de l'Article</h3>
+                        <div class="w-16 h-1 bg-primary-blue rounded-full mx-auto mb-6"></div>
+                        <div class="text-xl italic text-gray-700 leading-relaxed article-output text-center p-4 bg-blue-50 rounded-xl">${summaryText.replace(/\n/g, '<br>')}</div>
+                        <p class="text-sm text-gray-500 mt-4 text-center">Revenez aux options d'édition pour générer un nouvel article.</p>
+                    `;
+                    sourcesContainer.classList.add('hidden');
+                } else {
+                    throw new Error("Contenu du résumé vide.");
+                }
+
+            } catch (error) {
+                console.error("Erreur lors de la création du résumé:", error);
+                articleContentDiv.innerHTML = `<p class="text-red-500 font-semibold text-center">
+                    ❌ Erreur lors de la création du résumé. Détails : ${error.message}
+                </p>`;
+            } finally {
+                setLoadingStateForAction(summarizeBtn, false, '✨ Résumer (2-3 phrases)');
+            }
+        }
+
+        /**
+         * Adapte le ton de l'article actuel. (Action IA : Adapter Ton)
+         */
+        window.adaptTone = async function() {
+            if (!currentArticleText) return;
+
+            const tone = toneSelect.value;
+            const adaptToneBtn = document.getElementById('adapt-tone-btn');
+            setLoadingStateForAction(adaptToneBtn, true, '✨ Adapter le Ton');
+            
+            // Instruction pour l'action secondaire (sans Google Search)
+            const promptText = `Act as a creative writer. Rewrite the following news article to adopt a strictly ${tone} tone. Ensure the article retains the original facts and topic but completely changes its writing style. Preserve the title and the body structure. The language of the rewritten article must be the same as the original. The article is: \n\n${currentArticleText}`;
+
+            try {
+                // NOUVEAU PAYLOAD POUR L'ACTION SECONDAIRE : Envoi du texte simple dans la clé 'prompt'
+                const payload = {
+                    prompt: promptText,
+                };
+
+                const options = {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                };
+
+                // Utilisation du PROXY SUPABASE
+                const response = await fetchWithBackoff(API_ENDPOINT, options);
+                const result = await response.json();
+                
+                // Le proxy renforcé renvoie la structure complète de Gemini
+                const rewrittenText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (rewrittenText) {
+                    // Mettre à jour l'affichage principal avec le nouveau contenu
+                    updateArticleDisplay(rewrittenText);
+                    // Stocker le nouveau texte pour les actions IA futures (ex: résumer)
+                    currentArticleText = rewrittenText; 
+                    // Ajouter une indication du changement de ton
+                    const toneIndication = document.createElement('p');
+                    toneIndication.className = 'text-sm text-orange-600 font-semibold mt-4 text-center';
+                    toneIndication.textContent = `Article réécrit avec un ton : ${tone.toUpperCase()}`;
+                    articleContentDiv.prepend(toneIndication);
+                    sourcesContainer.classList.add('hidden');
+                } else {
+                    throw new Error("Contenu réécrit vide.");
+                }
+
+            } catch (error) {
+                console.error("Erreur lors de l'adaptation du ton:", error);
+                articleContentDiv.innerHTML = `<p class="text-red-500 font-semibold text-center">
+                    ❌ Erreur lors de l'adaptation du ton. Détails : ${error.message}
+                </p>`;
+            } finally {
+                setLoadingStateForAction(adaptToneBtn, false, '✨ Adapter le Ton');
+            }
+        }
+
+
+        /**
+         * Fonction principale pour générer l'article.
+         */
+        window.generateArticle = async function() {
+            // 1. Récupération des paramètres
+            const language = languageSelect.value;
+            const length = lengthSelect.value;
+            const level = levelSelect.value;
+            const theme = themeSelect.value;
+            const country = getCountryForLanguage(language);
+
+            // 2. Mise à jour de l'UI (Chargement)
+            generateBtn.disabled = true;
+            placeholderText.classList.add('hidden');
+            articleContentDiv.innerHTML = '';
+            sourcesContainer.classList.add('hidden');
+            sourcesList.innerHTML = '';
+            actionPromptContainer.classList.add('hidden'); // Hide modification prompt during loading
+            loadingIndicator.classList.remove('hidden');
+
+            try {
+                // 3. Construction du prompt et de la requête
+                // Fusion de toutes les instructions en un seul grand bloc de texte
+                const fullPromptText = `
+                    **System Instruction**: You are a journalist writing an objective, factual, precise, and relevant news article based on the main weekly news. The article must be titled with a compelling headline. The content must be written in ${language} and focus on news from ${country} (use the language's corresponding national/regional context, e.g., US/UK news for English). The tone and vocabulary must strictly match the CEFR level: ${level}. The article must be approximately ${length} sentences long. Remain completely objective and do not express any personal opinions. Present the title first, followed by a new line, and then the body text.
+                    
+                    **User Query**: Using Google Search for grounding, write the article. The central theme must be "${theme}".
+                    
+                    **CRITICAL**: You MUST use Google Search to find current, real-time information to ground your answer.
+                `;
+
+                // PAYLOAD SIMPLE POUR LE PROXY FLEXIBLE
+                const payload = {
+                    prompt: fullPromptText
+                };
+
+                const options = {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                };
+
+                // 4. Appel au PROXY SUPABASE
+                const response = await fetchWithBackoff(API_ENDPOINT, options);
+                const result = await response.json();
+                
+                // Le proxy renforcé renvoie la structure complète de Gemini
+                const candidate = result.candidates?.[0];
+                const rawText = candidate?.content?.parts?.[0]?.text; 
+
+                if (!rawText) {
+                    throw new Error("L'IA n'a pas pu générer de contenu.");
+                }
+
+                
+                // 5. Stockage de l'article complet pour les actions IA
+                currentArticleText = rawText;
+                
+                // 6. Extraction du texte et des sources (Fonctionne à nouveau)
+                let sources = [];
+                const groundingMetadata = candidate?.groundingMetadata;
+                if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                    sources = groundingMetadata.groundingAttributions
+                        .map(attribution => ({
+                            uri: attribution.web?.uri,
+                            title: attribution.web?.title,
+                        }))
+                        .filter(source => source.uri && source.title);
+                }
+
+                // 7. Formatage et affichage de l'article
+                updateArticleDisplay(rawText);
+
+                // 8. Affichage des sources et du prompt d'actions IA
+                sourcesList.innerHTML = ''; // Nettoyer avant d'ajouter
+                if (sources.length > 0) {
+                    sourcesList.innerHTML = sources.map(s => 
+                        `<li><a href="${s.uri}" target="_blank" class="text-primary-blue hover:text-blue-700 transition duration-150">${s.title}</a></li>`
+                    ).join('');
+                    sourcesContainer.classList.remove('hidden');
+                } else {
+                    sourcesList.innerHTML = `<li class="text-sm text-gray-500 italic">Aucune source n'a été fournie par le modèle (Google Search).</li>`;
+                    sourcesContainer.classList.remove('hidden'); // Afficher quand même le conteneur
+                }
+                
+                actionPromptContainer.classList.remove('hidden'); // SHOW action prompt on success
+
+            } catch (error) {
+                console.error("Erreur lors de la génération de l'article:", error);
+                articleContentDiv.innerHTML = `<p class="text-red-500 font-semibold text-center">
+                    ❌ Erreur de génération: ${error.message}. <br>Veuillez vérifier que votre fonction Supabase Edge est correctement déployée et qu'elle contient le code multi-format mis à jour.
+                </p>`;
+                sourcesContainer.classList.add('hidden');
+                actionPromptContainer.classList.add('hidden'); // HIDE action prompt on error
+
+            } finally {
+                // 9. Réinitialisation de l'UI
+                loadingIndicator.classList.add('hidden');
+                generateBtn.disabled = false;
+            }
+        }
+
+    </script>
+</body>
+</html>
